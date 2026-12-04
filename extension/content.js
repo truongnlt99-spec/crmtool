@@ -132,9 +132,12 @@
   // Khung chat chưa có tin nào thì không tra được convId qua tin -> dò danh sách hội thoại theo tên.
   function convChuaCoTin() {
     if (!document.querySelector('.header-title')) return null;
+    // Danh sách thường: anim-data-id=<convId>. Kết quả tìm kiếm: id="recent-item-<convId>".
     // Mỗi dòng chữ của mục là một ứng viên tên (không dựa vào class, Zalo đổi liên tục).
-    const items = [...document.querySelectorAll('[anim-data-id]')].flatMap((el) =>
-      (el.innerText || '').split('\n').map((name) => ({ convId: el.getAttribute('anim-data-id'), name })));
+    const items = [...document.querySelectorAll('[anim-data-id], [id^="recent-item-"]')].flatMap((el) => {
+      const convId = el.getAttribute('anim-data-id') || el.id.slice('recent-item-'.length);
+      return (el.innerText || '').split('\n').map((name) => ({ convId, name }));
+    });
     return M.convTheoTen(items, headerName());
   }
 
