@@ -265,4 +265,8 @@ app.addEventListener('change', (e) => {
   }
 });
 
-boot();
+// Lỗi lúc khởi động (service worker chết, extension vừa cập nhật…) phải hiện ra, không thì kẹt "Đang tải…"
+boot().catch((e) => {
+  console.error('Khởi động thanh bên lỗi:', e);
+  show(hero('⚠️', 'Thanh bên không khởi động được', `${e && e.message ? e.message : e}. Vào chrome://extensions bấm tải lại extension, rồi đóng/mở lại thanh bên.`));
+});
