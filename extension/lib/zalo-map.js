@@ -74,6 +74,18 @@ export function isGroupConv(convId) {
 }
 
 /**
+ * Hội thoại đang mở chưa có tin nào (vd nhóm mới tạo): tìm convId theo tên ở đầu khung chat
+ * trong danh sách hội thoại bên trái. items = [{ convId, name }].
+ * Trùng tên (hai nhóm cùng tên) -> null: thà không hiện nút còn hơn gắn nhầm lead.
+ */
+export function convTheoTen(items, name) {
+  const ten = String(name || '').trim();
+  if (!ten) return null;
+  const ids = [...new Set((items || []).filter((i) => i && i.convId && String(i.name || '').trim() === ten).map((i) => String(i.convId)))];
+  return ids.length === 1 ? ids[0] : null;
+}
+
+/**
  * Zalo web mã hoá cả tên người gửi (`dName`) trong IndexedDB: chuỗi base64 dài, không dấu cách,
  * độ dài chia hết cho 4. Tên thật gần như luôn có dấu cách/dấu tiếng Việt hoặc ngắn hơn nhiều.
  */

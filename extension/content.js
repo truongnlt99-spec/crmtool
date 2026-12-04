@@ -129,6 +129,15 @@
     return h ? (h.innerText || '').split('\n')[0].trim() : '';
   }
 
+  // Khung chat chưa có tin nào thì không tra được convId qua tin -> dò danh sách hội thoại theo tên.
+  function convChuaCoTin() {
+    if (!document.querySelector('.header-title')) return null;
+    // Mỗi dòng chữ của mục là một ứng viên tên (không dựa vào class, Zalo đổi liên tục).
+    const items = [...document.querySelectorAll('[anim-data-id]')].flatMap((el) =>
+      (el.innerText || '').split('\n').map((name) => ({ convId: el.getAttribute('anim-data-id'), name })));
+    return M.convTheoTen(items, headerName());
+  }
+
   async function scanDom() {
     if (!(await ensureDb())) return;
     const els = [...document.querySelectorAll('[id^="bb_msg_id_"]')];
@@ -152,8 +161,9 @@
       if (!res || !res.ok) msgs.forEach((m) => doneDom.delete(m.cliMsgId));
     }
     chonLaiDbNeuSai(els.length, Object.values(count).reduce((s, n) => s + n, 0));
-    const active = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
-    const conv = active ? { convId: active[0], name: headerName(), isGroup: M.isGroupConv(active[0]) } : null;
+    const top = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
+    const activeId = top ? top[0] : (els.length ? null : convChuaCoTin());
+    const conv = activeId ? { convId: activeId, name: headerName(), isGroup: M.isGroupConv(activeId) } : null;
     const key = JSON.stringify(conv);
     if (key !== lastActive) { lastActive = key; await send({ type: 'activeConv', conv }); }
   }
