@@ -23,6 +23,13 @@ check('share.file -> file', M.kindOf('share.file') === 'file');
 check('la -> other', M.kindOf('chat.xyz') === 'other' && M.kindOf(undefined) === 'other');
 check('nhom bat dau bang g', M.isGroupConv('g123') && !M.isGroupConv('123'));
 
+console.log('\n>> convTheoTen (hoi thoai chua co tin)');
+const ds = [{ convId: 'g1', name: 'HayDay x CD Nhàn Hà' }, { convId: 'g1', name: '2 phút' }, { convId: '99', name: 'Lan' }];
+check('khop dung mot hoi thoai', M.convTheoTen(ds, ' HayDay x CD Nhàn Hà ') === 'g1');
+check('khong thay -> null', M.convTheoTen(ds, 'Nhom khac') === null);
+check('ten rong -> null', M.convTheoTen(ds, '') === null && M.convTheoTen(null, 'Lan') === null);
+check('trung ten hai hoi thoai -> null', M.convTheoTen([...ds, { convId: 'g2', name: 'Lan' }], 'Lan') === null);
+
 console.log('\n>> fromIdbRecord');
 const recMe = { msgId: '7000000000001', cliMsgId: '1758500000000', toUid: '123456789012345678', fromUid: '0', sendDttm: '1758500000123', originMsgType: 'webchat', dName: '' };
 const mMe = M.fromIdbRecord(recMe);
