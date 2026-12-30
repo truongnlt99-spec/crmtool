@@ -2942,7 +2942,6 @@ let dashLeadType = 'all';               // Bộ lọc loại lead trên dashboar
 let dashDon = 'thang';                  // 'tuan' | 'thang' | 'quy' | 'nam' | 'tuyChon'
 let dashLui = 0;                        // 0 = kỳ hiện tại, 1 = kỳ trước...
 let dashTu = '', dashDen = '', dashNhan = '';
-const NGAY_DAU_KY = 6;                  // kỳ "tháng" chạy từ ngày 6 đến ngày 5 tháng sau
 
 function congNgayISO(iso, n){
   const d = new Date(iso + 'T00:00:00Z');
@@ -3006,18 +3005,11 @@ function tinhKyDashboard(){
     dashTu = n + '-01-01'; dashDen = n + '-12-31'; dashNhan = 'Năm ' + n;
     return;
   }
-  // Chu kỳ doanh thu: ngày 6 tháng này -> ngày 5 tháng sau; trước ngày 6 vẫn là kỳ tháng trước
-  const ngay = Number(homNay.slice(8,10));
-  const tong = nam * 12 + (thang1 - 1) - (ngay < NGAY_DAU_KY ? 1 : 0) - dashLui;
+  const tong = nam * 12 + (thang1 - 1) - dashLui;
   const n = Math.floor(tong / 12), t = tong - n * 12 + 1;
-  const n2 = t === 12 ? n + 1 : n, t2 = t === 12 ? 1 : t + 1;
-  dashTu = ghepNgayISO(n, t, NGAY_DAU_KY);
-  dashDen = ghepNgayISO(n2, t2, NGAY_DAU_KY - 1);
-  dashNhan = 'Tháng ' + t + '/' + n + ' (' + NGAY_DAU_KY + '/' + t + ' → ' + (NGAY_DAU_KY - 1) + '/' + t2 + ')';
-}
-// Kỳ tháng (06 → 05) chạm 2 tháng lịch nhưng "Dự kiến chốt" chỉ tính tháng của kỳ
-function thangCuaKy(){
-  return dashDon === 'thang' ? [dashTu.slice(0,7)] : cacThangTrongKhoang(dashTu, dashDen);
+  dashTu = ghepNgayISO(n, t, 1);
+  dashDen = ghepNgayISO(n, t, soNgayCuaThang(n, t));
+  dashNhan = 'Tháng ' + t + '/' + n + ' (01/' + dashDen.slice(5,7) + ' → ' + dashDen.slice(8,10) + '/' + dashDen.slice(5,7) + ')';
 }
 tinhKyDashboard();
 let editingNoteId = null;              // id ghi chú đang được sửa trong drawer (null = đang viết ghi chú mới)
@@ -3814,15 +3806,11 @@ function ngayHomNayDaiDong(){
   const thu = ['Chủ nhật','Thứ hai','Thứ ba','Thứ tư','Thứ năm','Thứ sáu','Thứ bảy'][d.getDay()];
   return `${thu}, ${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`;
 }
-// Kỳ "tháng" hiện tại (ngày 6 đến ngày 5 tháng sau), không phụ thuộc kỳ đang xem ở Báo cáo
+// Tháng hiện tại (ngày 1 đến ngày cuối tháng), không phụ thuộc kỳ đang xem ở Báo cáo
 function kyThangNay(){
   const h = todayISO();
-  let nam = Number(h.slice(0,4)), t = Number(h.slice(5,7));
-  if (Number(h.slice(8,10)) < NGAY_DAU_KY){ t -= 1; if (t < 1){ t = 12; nam -= 1; } }
-  const tu = ghepNgayISO(nam, t, NGAY_DAU_KY);
-  const nam2 = t === 12 ? nam + 1 : nam, t2 = t === 12 ? 1 : t + 1;
-  const den = congNgayISO(ghepNgayISO(nam2, t2, NGAY_DAU_KY), -1);
-  return { tu, den };
+  const nam = Number(h.slice(0,4)), t = Number(h.slice(5,7));
+  return { tu: ghepNgayISO(nam, t, 1), den: ghepNgayISO(nam, t, soNgayCuaThang(nam, t)) };
 }
 function tienGon(n){
   n = Number(n) || 0;
@@ -3895,7 +3883,7 @@ function renderHomNay(){
   if (document.body.dataset.view === 'homnay') document.getElementById('pageTitleSub').textContent = ngayHomNayDaiDong();
   if (!cloudLoaded) return;
 
-  // Số liệu kỳ tháng hiện tại (6 -> 5)
+  // Số liệu tháng hiện tại
   const { tu, den } = kyThangNay();
   const won = leads.filter(l => l.stage === 'won' && trongKhoang(l.wonAt, tu, den));
   const moi = leads.filter(l => trongKhoang(l.createdAt, tu, den));
@@ -6926,16 +6914,15 @@ function onFilterPackage(v){ filterPackage = v; renderPipeline(); }
 function onFilterStatus(v){ filterStatus = v; filterTag = ''; renderPipeline(); }
 
 /* ======================= DASHBOARD ======================= */
-// Doanh thu thực tế (lead Won, theo ngày chốt) của 6 kỳ tháng gần nhất, kỳ hiện tại tô đậm.
+// Doanh thu thực tế (lead Won, theo ngày chốt) của 6 tháng gần nhất, tháng hiện tại tô đậm.
 function veBieuDoDoanhThu(ds){
   const { tu } = kyThangNay();
   const ky = [];
   for (let i = 5; i >= 0; i--){
     let nam = Number(tu.slice(0,4)), t = Number(tu.slice(5,7)) - i;
     while (t < 1){ t += 12; nam -= 1; }
-    const a = ghepNgayISO(nam, t, NGAY_DAU_KY);
-    const nam2 = t === 12 ? nam + 1 : nam, t2 = t === 12 ? 1 : t + 1;
-    const b = congNgayISO(ghepNgayISO(nam2, t2, NGAY_DAU_KY), -1);
+    const a = ghepNgayISO(nam, t, 1);
+    const b = ghepNgayISO(nam, t, soNgayCuaThang(nam, t));
     const tong = ds.filter(l => l.stage === 'won' && trongKhoang(l.wonAt, a, b)).reduce((x, l) => x + (l.revenueActual || 0), 0);
     ky.push({ nhan: 'T' + t, tong, a, b });
   }
@@ -6951,7 +6938,7 @@ function veBieuDoDoanhThu(ds){
       <text x="${x + cot / 2}" y="${H + 28}" text-anchor="middle" class="bd-truc">${esc(k.nhan)}</text></g>`;
   }).join('');
   const kh = planRevenue ? `<line x1="40" x2="${W}" y1="${y(planRevenue)}" y2="${y(planRevenue)}" class="bd-ke-hoach"/><text x="${W}" y="${y(planRevenue) - 6}" text-anchor="end" class="bd-ke-hoach-chu">Kế hoạch ${esc(tienGon(planRevenue))}</text>` : '';
-  return `<svg class="bieu-do" viewBox="0 0 ${W} ${H + 36}" role="img" aria-label="Doanh thu 6 kỳ gần nhất">
+  return `<svg class="bieu-do" viewBox="0 0 ${W} ${H + 36}" role="img" aria-label="Doanh thu 6 tháng gần nhất">
     <defs><linearGradient id="bdXanh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3DB386"/><stop offset="1" stop-color="#0F6B50"/></linearGradient></defs>
     ${luoi}${cots}${kh}</svg>`;
 }
@@ -7043,7 +7030,7 @@ function renderDashboard(){
   const leadTypeInput = document.getElementById('dashLeadTypeInput');
   if (leadTypeInput) leadTypeInput.value = dashLeadType;
 
-  const thangTrongKy = thangCuaKy();
+  const thangTrongKy = cacThangTrongKhoang(dashTu, dashDen);
   // Dữ liệu dashboard lọc theo "Loại lead" đang chọn (Tất cả / Lead công ty / Lead salehunt)
   const scoped = scopeByLeadType(leads);
   const activeLeads = scoped.filter(l => l.stage !== 'won' && l.stage !== 'lost');
@@ -7179,7 +7166,7 @@ function renderDashboard(){
     </div>
 
     <div class="card-box span-12 chart-box">
-      <div class="box-head-row"><div class="box-label">Doanh thu 6 kỳ gần nhất</div><span class="box-sub">kỳ tính từ ngày ${NGAY_DAU_KY} đến ngày ${NGAY_DAU_KY - 1} tháng sau · nét đứt là kế hoạch</span></div>
+      <div class="box-head-row"><div class="box-label">Doanh thu 6 tháng gần nhất</div><span class="box-sub">tính trọn tháng · nét đứt là kế hoạch</span></div>
       ${veBieuDoDoanhThu(scoped)}
     </div>
     <div class="card-box span-7 funnel-box">
@@ -7398,7 +7385,7 @@ function getRevenueListData(type){
       items, revenueField: 'revenueExpected',
     };
   }
-  const thangTrongKy = thangCuaKy();
+  const thangTrongKy = cacThangTrongKhoang(dashTu, dashDen);
   const items = activeLeads.filter(l => !!l.expectedCloseMonth && thangTrongKy.includes(l.expectedCloseMonth));
   return {
     title: `Dự kiến chốt`,
