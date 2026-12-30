@@ -4050,6 +4050,7 @@ function renderVenue(){
       ${chon('trangThai', 'Lọc theo trạng thái', [['', 'Tất cả trạng thái'], ['chuaMo', 'Chưa mở'], ['daMo', 'Đã mở'], ['quanTam', 'Quan tâm']])}
       ${chon('moTu', 'Lọc theo số lần mở', [[0, 'Số lần mở'], [1, 'Mở từ 1 lần'], [2, 'Mở từ 2 lần'], [3, 'Mở từ 3 lần'], [5, 'Mở từ 5 lần']])}
       ${chon('guiTu', 'Lọc theo số lần gửi', [[0, 'Số lần gửi'], [2, 'Gửi từ 2 lần'], [3, 'Gửi từ 3 lần']])}
+      <select class="field-input" aria-label="Sắp xếp" onchange="doiSapLanGui(this.value)">${[['guiLuc', 'Xếp theo ngày gửi'], ['lanCuoi', 'Xếp theo mở gần nhất'], ['soLanMo', 'Xếp theo lượt click'], ['soLanGui', 'Xếp theo lần gửi']].map(([v, ten]) => `<option value="${v}" ${lanGuiSap.khoa === v ? 'selected' : ''}>${ten}</option>`).join('')}</select>
       ${dangLoc ? '<button type="button" class="btn btn-ghost" onclick="xoaLocLanGui()">Xoá lọc</button>' : ''}</div>`;
     const tatCa = LinkGui.dsLanGui(linkGuiData, tenKhach);
     const kq = LinkGui.sapXepLanGui(LinkGui.locLanGui(tatCa, { ...L, q: venueTim, moTu: +L.moTu, guiTu: +L.guiTu }), lanGuiSap.khoa, lanGuiSap.giam);
