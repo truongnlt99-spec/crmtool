@@ -65,6 +65,7 @@ check('gui tu n lan', bang(idLoc({ guiTu: 2 }), ['a']));
 check('ket hop nhieu dieu kien', bang(idLoc({ q: 'mai', tu: '2026-10-10', trangThai: 'daMo' }), ['c']));
 const sx = (khoa: string, giam: boolean) => web.sapXepLanGui(guiDs, khoa, giam).map((x: any) => x.token);
 check('sap xep ngay gui moi truoc', bang(sx('guiLuc', true), ['c', 'b', 'd', 'a']), sx('guiLuc', true));
+check('sap xep mo gan nhat truoc, chua mo xuong cuoi', bang(sx('lanCuoi', true), ['c', 'a', 'b', 'd']), sx('lanCuoi', true));
 check('sap xep luot click nhieu truoc', sx('soLanMo', true)[0] === 'a');
 check('sap xep tang dan', sx('soLanMo', false).at(-1) === 'a');
 check('sap xep khong doi mang goc', guiDs[0].token === 'a');
