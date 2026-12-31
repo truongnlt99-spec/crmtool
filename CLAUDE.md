@@ -39,6 +39,8 @@ Có thêm kết nối MCP để Claude đọc/ghi CRM, và phân quyền tài kh
   theo đường dẫn nhỏ nhất (không qua diff `tinhThayDoiCucBo`) để không đè sản phẩm Claude vừa thêm. `TONE_MAC_DINH` **chép 2 nơi**
   (đây và `api/mcp.ts`). Tool MCP: `list_venues`, `find_venue_products`, `add_venue_product` (ghi thẳng); gắn venue cho lead
   chỉ qua hàng chờ (`venueId` nằm trong `FIELD_WHITELIST`).
+- **`web/thung-rac.js`** — logic thuần Thùng rác lead (`window.ThungRac`). Xoá lead = cất vào `<zaloRoot>/thungRac/<leadId>` (lead + links + meta) rồi mới bỏ khỏi
+  `leads`; tin nhắn nằm nguyên ở `msgs/`. Quá 30 ngày thì `donThungRac()` xoá hẳn khi mở app. Đặt trong nhánh zalo để không phình `crmData`, không cần sửa Rules.
 - **`web/link-gui.js`** — logic thuần theo dõi link sản phẩm gửi khách (`window.LinkGui`). Trân tạo link riêng theo khách + sản phẩm
   (bảng Sản phẩm, chi tiết lead, hoặc tool MCP `create_product_links`), xem số liệu trong lead / bảng Sản phẩm / tool `get_link_stats` (lọc theo ngày gửi `tu`/`den`, kèm click theo ngày của cả kho, không tách theo khách).
   Chỉ đếm lượt click: `GET /xem/<token>` trả trang rỗng có thẻ OG cho Zalo, JS gửi một lượt `mo` rồi chuyển thẳng tới link gốc (đếm bằng JS để bot tạo thẻ xem trước không bị tính).
@@ -112,6 +114,7 @@ npm run test:mcp-zalo    # test/mcp-hoi-thoai.test.ts — tool MCP đọc hội 
 npm run test:ho-so       # test/ho-so-ai.test.ts — hàm thuần hồ sơ AI (server + web), KHÔNG chạm Firebase
 npm run test:mcp-ho-so   # test/mcp-ho-so.test.ts — tool + prompt hồ sơ AI (sandbox crmDataTest + zaloTest + aiDataTest)
 npm run test:ho-so-ui    # test/ho-so-ai.test.html — vẽ tab Hồ sơ + thẻ đề xuất, chống XSS (Chrome ngầm)
+npm run test:thung-rac   # test/thung-rac.test.ts — hàm thuần web/thung-rac.js (cất, khôi phục, dọn 30 ngày), KHÔNG chạm Firebase
 npm run test:venue       # test/venue.test.ts — hàm thuần web/venue.js (tone, lọc, gợi ý venue từ lead), KHÔNG chạm Firebase
 npm run test:venue-ui    # test/venue-ui.test.html — thẻ sản phẩm venue, chỉ xem, chống XSS/link javascript: (Chrome ngầm)
 npm run test:mcp-venue   # test/mcp-venue.test.ts — tool MCP venue + venueId trong approve_proposal (sandbox crmDataTest + aiDataTest)

@@ -176,6 +176,11 @@
   if (window.veLaiPhanDeXuat) window.veLaiPhanDeXuat();
 </script>
 <script type="module">
+  // Thùng rác lead — test ở test/thung-rac.test.ts và test/dong-bo.test.ts. Nạp lỗi thì không xoá được lead (không xoá thẳng).
+  import * as ThungRac from './web/thung-rac.js';
+  window.ThungRac = ThungRac;
+</script>
+<script type="module">
   // Khối "Báo giá" trong chi tiết lead — test ở test/bao-gia.test.html. Nạp lỗi thì chỉ mất khối này.
   import * as BaoGia from './web/bao-gia.js';
   window.BaoGia = BaoGia;
@@ -2431,6 +2436,11 @@
       <span class="sidebar-logout-text">Kết nối Claude</span>
     </button>
 
+    <button class="sidebar-logout sidebar-connect can-sua" onclick="moThungRac()" title="Lead đã xoá trong 30 ngày qua">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="m6 7 1 13h10l1-13"/></svg>
+      <span class="sidebar-logout-text">Thùng rác</span>
+    </button>
+
     <button class="sidebar-logout sidebar-connect quan-tri-muc" id="navQuanTri" onclick="moQuanTri()" title="Tạo/khoá tài khoản, gán quyền xem" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>
       <span class="sidebar-logout-text">Quản trị</span>
@@ -2756,6 +2766,20 @@
   </div>
 </div>
 
+<!-- ============ MODAL: Thùng rác lead ============ -->
+<div class="modal-overlay" id="thungRacOverlay">
+  <div class="modal wide">
+    <div class="modal-header">
+      <h3>Thùng rác</h3>
+      <p>Lead đã xoá được giữ 30 ngày, kèm hội thoại Zalo. Quá hạn sẽ xoá hẳn.</p>
+    </div>
+    <div class="modal-body" id="thungRacBody"></div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="dongThungRac()">Đóng</button>
+    </div>
+  </div>
+</div>
+
 <!-- ============ MODAL: Danh sách lead theo doanh thu (Tiềm năng / Dự kiến chốt tháng) ============ -->
 <div class="modal-overlay" id="revenueListOverlay">
   <div class="modal wide">
@@ -2824,6 +2848,7 @@
         <select class="select-pill chon-kho" onchange="window.__firebase.chuyenKho(this.value)"></select>
       </label>
       <button type="button" class="menu-khac-item can-sua chi-kho-minh" onclick="dongMenuKhac(); openMcpModal()"><span>Kết nối Claude</span><span class="menu-khac-meta">›</span></button>
+      <button type="button" class="menu-khac-item can-sua" onclick="dongMenuKhac(); moThungRac()"><span>Thùng rác</span><span class="menu-khac-meta">›</span></button>
       <button type="button" class="menu-khac-item quan-tri-muc" id="menuKhacQuanTri" onclick="dongMenuKhac(); moQuanTri()" hidden><span>Quản trị</span><span class="menu-khac-meta">›</span></button>
       <button type="button" class="menu-khac-item menu-khac-danger" onclick="dongMenuKhac(); doLogout()"><span>Đăng xuất</span></button>
     </div>
@@ -5065,7 +5090,7 @@ const DONG_MODAL = {
   mcpOverlay: () => closeMcpModal(),           quanTriOverlay: () => dongQuanTri(),
   revenueListOverlay: () => closeRevenueListModal(), todoCompletedOverlay: () => closeTodoCompletedModal(),
   quickMoveOverlay: () => closeQuickMove(),    menuKhacOverlay: () => dongMenuKhac(),
-  deXuatOverlay: () => dongModalDeXuat(),
+  deXuatOverlay: () => dongModalDeXuat(),      thungRacOverlay: () => dongThungRac(),
 };
 function ganNutDongModal(){
   Object.keys(DONG_MODAL).forEach(id => {
@@ -5793,22 +5818,79 @@ function closeDrawer(){
   closeZaloChat();
   dongHoSo();
 }
-function deleteCurrentLead(){
+async function deleteCurrentLead(){
   if (window.__chiXem) return;   // chỉ xem: không sửa gì
   if (!currentLeadId) return;
-  if (!confirm('Xóa lead này khỏi pipeline?')) return;
+  if (!window.ThungRac){ alert('Chưa nạp được Thùng rác. Tải lại trang rồi thử lại.'); return; }
+  if (!confirm('Chuyển lead này vào Thùng rác? Khôi phục được trong 30 ngày.')) return;
   const id = currentLeadId;
-  // Gỡ luôn hội thoại Zalo đã gắn với lead này, kẻo chat mồ côi nằm lại trên database.
-  const goZalo = {};
-  zaloConvsOf(id).forEach(c => { goZalo['links/' + c.convId] = null; goZalo['meta/' + c.convId] = null; goZalo['msgs/' + c.convId] = null; });
-  if (Object.keys(goZalo).length){
-    const f = window.__firebase;
-    f.update(f.refAt(f.zaloBase()), goZalo).catch(e => console.warn('Không gỡ được hội thoại Zalo của lead đã xoá:', e));
+  const lead = leads.find(l => l.id === id);
+  const f = window.__firebase;
+  // Cất vào thùng rác XONG mới bỏ khỏi pipeline: cất lỗi thì lead vẫn còn nguyên.
+  setSyncStatus('saving');
+  try {
+    await f.update(f.refAt(f.zaloBase()), window.ThungRac.patchXoa(lead, zaloLinks, zaloMeta, Date.now()));
+  } catch(e){
+    console.error('Không chuyển được lead vào thùng rác:', e);
+    setSyncStatus('error');
+    alert('Chưa xoá được lead, dữ liệu vẫn còn nguyên. Kiểm tra mạng rồi thử lại.');
+    return;
   }
   leads = leads.filter(l => l.id !== id);
-  closeDrawer();
+  if (currentLeadId === id) closeDrawer();
   renderAll();
   scheduleSave();
+}
+
+/* ======================= THÙNG RÁC (logic thuần: web/thung-rac.js) ======================= */
+async function moThungRac(){
+  document.getElementById('thungRacOverlay').classList.add('show');
+  await veLaiThungRac();
+}
+function dongThungRac(){
+  document.getElementById('thungRacOverlay').classList.remove('show');
+}
+async function veLaiThungRac(){
+  const f = window.__firebase, than = document.getElementById('thungRacBody');
+  than.innerHTML = '<div class="list-empty">Đang tải...</div>';
+  try {
+    const s = await f.get(f.refAt(f.zaloBase() + '/thungRac'));
+    than.innerHTML = window.ThungRac.veThungRac(s.val(), Date.now());
+  } catch(e){
+    console.error('Không đọc được thùng rác:', e);
+    than.innerHTML = '<div class="list-empty">Không đọc được thùng rác. Kiểm tra mạng rồi mở lại.</div>';
+  }
+}
+async function khoiPhucLead(id, nut){
+  if (window.__chiXem) return;
+  const f = window.__firebase;
+  nut.disabled = true;
+  try {
+    const [m, lk] = await Promise.all([f.get(f.refAt(f.zaloBase() + '/thungRac/' + id)), f.get(f.refAt(f.zaloBase() + '/links'))]);
+    const muc = m.val();
+    if (!muc || !muc.lead){ await veLaiThungRac(); return; }
+    if (!await luuLeadKhoiPhuc(muc.lead)) throw new Error('Lead chưa lên tới máy chủ');
+    // Lead đã chắc chắn nằm trên máy chủ mới được bỏ khỏi thùng rác.
+    const { patch, boQua } = window.ThungRac.patchKhoiPhuc(id, muc, lk.val());
+    await f.update(f.refAt(f.zaloBase()), patch);
+    renderAll();
+    await veLaiThungRac();
+    if (boQua) alert(`Đã khôi phục lead. ${boQua} hội thoại Zalo đang gắn với lead khác nên được giữ nguyên ở đó.`);
+  } catch(e){
+    console.error('Khôi phục lead lỗi:', e);
+    alert('Chưa khôi phục xong, lead vẫn còn trong thùng rác. Kiểm tra mạng rồi thử lại.');
+    nut.disabled = false;
+  }
+}
+// Dọn mục quá 30 ngày, chạy mỗi lần mở app. Đọc links mới từ máy chủ, không dùng bản trong máy (có thể chưa nạp).
+async function donThungRac(){
+  if (window.__chiXem || !window.ThungRac) return;
+  const f = window.__firebase;
+  try {
+    const [t, lk] = await Promise.all([f.get(f.refAt(f.zaloBase() + '/thungRac')), f.get(f.refAt(f.zaloBase() + '/links'))]);
+    const patch = window.ThungRac.patchDon(t.val(), lk.val(), Date.now());
+    if (Object.keys(patch).length) await f.update(f.refAt(f.zaloBase()), patch);
+  } catch(e){ console.warn('Không dọn được thùng rác:', e); }
 }
 
 /* ======================= HỘI THOẠI ZALO (dữ liệu do extension ghi) ======================= */
@@ -7667,6 +7749,15 @@ function scheduleSave(){
   saveTimer = setTimeout(saveToCloud, 700);
 }
 
+// Đưa lead từ thùng rác về, trả true khi đã thấy nó trên máy chủ (saveToCloud nuốt lỗi nên phải đọc lại).
+async function luuLeadKhoiPhuc(lead){
+  if (!leads.some(l => l.id === lead.id)) leads.unshift(migrateLead(lead));
+  clearTimeout(saveTimer);
+  await saveToCloud();
+  const s = await window.__firebase.get(window.__firebase.userDataRef());
+  return !!((s.val() || {}).leads || {})[lead.id];
+}
+
 // So state trong máy với BẢN GỐC -> những gì người dùng đã sửa mà máy chủ chưa có.
 // Trả kèm chuỗi JSON chụp lúc tính, để dời bản gốc sau khi ghi thành công.
 function tinhThayDoiCucBo(){
@@ -8034,7 +8125,7 @@ async function initCloudSync(){
     // Hội thoại Zalo là phần phụ: lỗi ở đây không được làm CRM báo "lỗi đồng bộ".
     // Không được xem nhóm nào thì KHÔNG gắn listener: rules trả lỗi quyền, bẩn console.
     if (khoCoNhom('zalo')){
-      try { initZalo(); } catch(e){ console.warn('Không khởi động được phần hội thoại Zalo:', e); }
+      try { initZalo(); donThungRac(); } catch(e){ console.warn('Không khởi động được phần hội thoại Zalo:', e); }
     }
     // Hồ sơ khách AI là phần phụ: lỗi ở đây không được làm CRM báo "lỗi đồng bộ".
     if (khoCoNhom('ai')){

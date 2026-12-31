@@ -404,6 +404,36 @@ try {
     check('app khong hien lai lead da xoa', !app.leadCucBo('LA'));
     check('app giu ke hoach vua sua', app.chay('planRevenue') === 123000000);
   }
+
+  console.log('\n>> (f) Khoi phuc lead tu thung rac');
+  {
+    napMayChu();
+    const app = moApp();
+    await app.khoiDong();
+    const goc = JSON.stringify(leadMayChu('LA'));
+    const khoiPhuc = () => app.chay(`luuLeadKhoiPhuc(JSON.parse(${JSON.stringify(goc)}))`);
+
+    app.chay(`leads = leads.filter(l => l.id !== 'LA'); scheduleSave();`);
+    await app.troiQua(1000);
+    check('lead da xoa tren may chu', !leadMayChu('LA'));
+    app.ui.drawerMo = true;   // hop thoai Thung rac dang mo
+    check('khoi phuc bao thanh cong', (await khoiPhuc()) === true);
+    check('lead ve lai may chu du du lieu', JSON.stringify(leadMayChu('LA')) === goc, JSON.stringify(leadMayChu('LA')));
+    app.ui.drawerMo = false;
+    await app.troiQua(3000);
+    check('khong bi xoa lai o lan dong bo sau', !!leadMayChu('LA') && !!app.leadCucBo('LA'));
+
+    app.chay(`leads = leads.filter(l => l.id !== 'LA'); scheduleSave();`);
+    check('khoi phuc ngay khi lenh xoa chua kip luu', (await khoiPhuc()) === true);
+    await app.troiQua(3000);
+    check('lead van con', !!leadMayChu('LA') && !!app.leadCucBo('LA'));
+
+    app.chay(`leads = leads.filter(l => l.id !== 'LA'); scheduleSave();`);
+    await app.troiQua(1000);
+    tuChoiLanGhiToi = true;
+    check('ghi loi thi bao that bai (giu trong thung rac)', (await khoiPhuc()) === false);
+    check('bam lai thi khoi phuc duoc', (await khoiPhuc()) === true && !!leadMayChu('LA'));
+  }
 } catch (e: any) {
   fail++;
   console.log('\nNGOAI LE: ' + e.message + '\n' + e.stack);
