@@ -28,6 +28,7 @@
     "test:ho-so": "node test/ho-so-ai.test.ts",
     "test:mcp-ho-so": "node test/mcp-ho-so.test.ts",
     "test:ho-so-ui": "node test/zalo-dom.test.ts test/ho-so-ai.test.html",
+    "test:thung-rac": "node test/thung-rac.test.ts",
     "test:venue": "node test/venue.test.ts",
     "test:venue-ui": "node test/zalo-dom.test.ts test/venue-ui.test.html",
     "test:lead-venue-ui": "node test/zalo-dom.test.ts test/lead-venue-ui.test.html",
